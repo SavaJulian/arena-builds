@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<title>Crimson Champions for Android</title>
+<style>
+body { font: 18px/1.5 system-ui, sans-serif; background: #1d1712; color: #f3e6c8; margin: 0; padding: clamp(2rem, 7vh, 5rem) 1.2em; text-align: center }
+button { font: inherit; font-weight: 600; padding: .8em 1.6em; border: 0; border-radius: .4em; background: #a3161a; color: #fff }
+button:disabled { opacity: .6 }
+</style>
+<h1><img src="ruby.png" alt="Crimson Champions" style="width:min(85vw,420px);height:auto"><br>for Android</h1>
+<p id="says">One moment</p>
+<button id="get" disabled>Download</button>
+<p>Keep this page open while it downloads. Then open the file and allow the installation.<br>After that the app updates itself.</p>
+<script>
+// The app lies here in parts, because GitHub does not take files over 100 MB. This page puts them together.
+const says = document.getElementById("says"), get = document.getElementById("get");
+// Read straight from the repository, because the page itself is only renewed some minutes after an upload.
+const from = "https://raw.githubusercontent.com/SavaJulian/arena-builds/main/";
+let offer, link;
+
+async function look() {
+  try {
+    const answer = await fetch(from + "update.json", { cache: "no-store" });
+    if (!answer.ok) throw 0;
+    offer = await answer.json();
+    says.textContent = `Version ${offer.version}, ${Math.round(offer.size / 1e6)} MB`;
+    get.disabled = false;
+  } catch { says.textContent = "No version here yet. Try again later."; }
+}
+
+get.onclick = async () => {
+  if (link) { link.click(); return; }
+  get.disabled = true;
+  try {
+    const pieces = [];
+    let got = 0;
+    for (let i = 1; got < offer.size; i++) {
+      const answer = await fetch(`${from}${offer.code}/${i}`);
+      if (!answer.ok) throw 0;
+      for (const reader = answer.body.getReader(); ;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        pieces.push(value);
+        got += value.length;
+        says.textContent = `Downloading, ${Math.floor(got * 100 / offer.size)}%`;
+      }
+    }
+    if (got !== offer.size) throw 0;
+    link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(pieces, { type: "application/vnd.android.package-archive" }));
+    link.download = `CrimsonChampions-${offer.version}.apk`;
+    link.click();
+    says.textContent = "Done. Open the downloaded file.";
+    get.textContent = "Save again";
+  } catch { says.textContent = "The download broke off. Try again."; }
+  get.disabled = false;
+};
+
+look();
+</script>
+</html>
